@@ -13,6 +13,7 @@ SET(JPEG_SRC
         ${CMAKE_CURRENT_SOURCE_DIR}/img.c
         ${CMAKE_CURRENT_SOURCE_DIR}/enc_jpg.c
         ${CMAKE_CURRENT_SOURCE_DIR}/dec_jpeg.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/jpeg_part.c
         ${CMAKE_CURRENT_SOURCE_DIR}/reframe_jpeg.c
         ${CMAKE_CURRENT_SOURCE_DIR}/convert.c
 )

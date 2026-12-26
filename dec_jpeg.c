@@ -13,12 +13,20 @@
 #include <gpac/filters.h>
 #include <gpac/avparse.h>
 
+#include "jpeg_part.h"
+
+/* On the pid of a filter that puts pieces of a picture together: the power of two
+ * that may divide their sides. The pictures then go out as they are, grey or RGB. */
+#define PID_REDUCE GF_4CC('R', 'D', 'U', 'C')
+
 typedef struct
 {
 	u32 codecid;
 	GF_FilterPid *ipid, *opid;
 	u32 width, height, pixel_format, BPP;
 	u32 ofmt;
+	Bool part;
+	u32 reduce;
 } GF_JPEGDecCtx;
 
 void convert_rgb_to_rgba(char *rgba, const char *rgb, u32 count);
@@ -62,6 +70,10 @@ static GF_Err jpegdec_configure_pid(GF_Filter *filter, GF_FilterPid *pid, Bool i
 	}
 	gf_filter_pid_set_property(ctx->opid, GF_PROP_PID_PIXFMT, &PROP_UINT(ctx->ofmt));
 
+	prop = gf_filter_pid_get_property(pid, PID_REDUCE);
+	ctx->part = prop ? GF_TRUE : GF_FALSE;
+	ctx->reduce = prop ? prop->value.uint : 0;
+
 	if (ctx->codecid == GF_CODECID_JPEG)
 	{
 		gf_filter_set_name(filter, "jpegdec");
@@ -83,6 +95,45 @@ static GF_Err jpegdec_reconfigure_output(GF_Filter *filter, GF_FilterPid *pid)
 	return jpegdec_configure_pid(filter, ctx->ipid, GF_FALSE);
 }
 
+/* A piece of a picture. One that is damaged gives nothing. */
+static GF_Err jpegdec_part(GF_JPEGDecCtx *ctx, GF_FilterPacket *pck)
+{
+	u32 size, w, h, comps;
+	GF_FilterPacket *dst;
+	u8 *output;
+	const u8 *data = gf_filter_pck_get_data(pck, &size);
+	JpegPart *part = data ? jpeg_part_open(data, size, ctx->reduce, &w, &h, &comps) : NULL;
+
+	if (!part)
+	{
+		gf_filter_pid_drop_packet(ctx->ipid);
+		return GF_NON_COMPLIANT_BITSTREAM;
+	}
+	if (w != ctx->width || h != ctx->height || comps != ctx->BPP)
+	{
+		ctx->width = w;
+		ctx->height = h;
+		ctx->BPP = comps;
+		gf_filter_pid_set_property(ctx->opid, GF_PROP_PID_WIDTH, &PROP_UINT(w));
+		gf_filter_pid_set_property(ctx->opid, GF_PROP_PID_HEIGHT, &PROP_UINT(h));
+		gf_filter_pid_set_property(ctx->opid, GF_PROP_PID_STRIDE, &PROP_UINT(w * comps));
+		gf_filter_pid_set_property(ctx->opid, GF_PROP_PID_PIXFMT, &PROP_UINT(comps == 1 ? GF_PIXEL_GREYSCALE : comps == 3 ? GF_PIXEL_RGB : GF_PIXEL_RGBA));
+	}
+	dst = gf_filter_pck_new_alloc(ctx->opid, w * h * comps, &output);
+	if (jpeg_part_read(part, dst ? output : NULL))
+	{
+		if (dst)
+			gf_filter_pck_discard(dst);
+		gf_filter_pid_drop_packet(ctx->ipid);
+		return dst ? GF_NON_COMPLIANT_BITSTREAM : GF_OUT_OF_MEM;
+	}
+	gf_filter_pck_merge_properties(pck, dst);
+	gf_filter_pck_set_dependency_flags(dst, 0);
+	gf_filter_pck_send(dst);
+	gf_filter_pid_drop_packet(ctx->ipid);
+	return GF_OK;
+}
+
 static GF_Err jpegdec_process(GF_Filter *filter)
 {
 	GF_Err e;
@@ -102,6 +153,8 @@ static GF_Err jpegdec_process(GF_Filter *filter)
 		}
 		return GF_OK;
 	}
+	if (ctx->part)
+		return jpegdec_part(ctx, pck);
 	data = (u8 *)gf_filter_pck_get_data(pck, &size);
 
 	GF_FilterPacket *dst_pck;

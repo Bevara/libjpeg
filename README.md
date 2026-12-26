@@ -1,6 +1,12 @@
 # libjpeg
 This filter encodes and decodes to JPEG using libjpeg.
 
+## Pieces of a larger picture
+
+A filter that opens a container of pictures (`wsi`, `libtiff`) may send them here one by
+one, and says so with the property `RDUC` of its output: how many times the sides may be
+halved. The colours are then smoothed as libjpeg does by default, and four components leave as they are.
+
 ## Requirements
 
 [CMake](https://cmake.org/) is used as a build system. To install it, follow
