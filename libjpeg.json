@@ -1,6 +1,6 @@
 {
     "name": "libjpeg",
-    "version": "1.0.15",
+    "version": "1.0.16",
     "description": "JPG encoder and decoder",
     "filters": [
         "rfjpeg",

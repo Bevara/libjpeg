@@ -53,6 +53,9 @@ static GF_Err jpegdec_configure_pid(GF_Filter *filter, GF_FilterPid *pid, Bool i
 	prop = gf_filter_pid_get_property(pid, GF_PROP_PID_CODECID);
 	if (!prop)
 		return GF_NOT_SUPPORTED;
+	/* medical pictures, which may have 12 bits or be lossless: for libjpegxt */
+	if (gf_filter_pid_get_property_str(pid, "BitsStored") && !gf_filter_pid_get_property(pid, PID_REDUCE))
+		return GF_NOT_SUPPORTED;
 	ctx->codecid = prop->value.uint;
 	ctx->ipid = pid;
 
