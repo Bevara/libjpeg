@@ -1,5 +1,5 @@
 # libjpeg
-This filter encodes and decodes to JPEG using libjpeg.
+This filter decodes JPEG using libjpeg. The encoder is a filter of its own, [libjpegenc](https://github.com/Bevara/libjpegenc).
 
 ## Pieces of a larger picture
 
